@@ -1,97 +1,67 @@
 package com.example.jetpacknavigationexample.ui.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavController
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.savedstate.compose.LocalSavedStateRegistryOwner
+import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.example.jetpacknavigationexample.ui.details.ProductDetailsRoute
 import com.example.jetpacknavigationexample.ui.onboarding.ProductOnboardingRoute
-import com.example.jetpacknavigationexample.ui.product.PRODUCT_ARG_SHOULD_MARK_VISIT
 import com.example.jetpacknavigationexample.ui.product.ProductRoute
 
+@OptIn(ExperimentalDecomposeApi::class)
 @Composable
 fun ProductNavHost(
-    openProductByAppLinkInitially: Boolean,
-    onExitRequested: () -> Unit,
+    component: ProductRootComponent,
     modifier: Modifier = Modifier
 ) {
-    val navController = rememberNavController()
-
-    LaunchedEffect(openProductByAppLinkInitially) {
-        if (openProductByAppLinkInitially) {
-            navController.navigate(productRoute(shouldMarkProductVisit = false))
-        }
-    }
-
-    NavHost(
-        navController = navController,
-        startDestination = PRODUCT_DETAILS_ROUTE,
-        modifier = modifier
-    ) {
-        composable(route = PRODUCT_DETAILS_ROUTE) {
-            ProductDetailsRoute(
-                onNavigateBack = {
-                    navController.navigateUpOrExit(onExitRequested)
-                },
-                onNavigateToOnboarding = {
-                    navController.navigate(PRODUCT_ONBOARDING_ROUTE)
-                },
-                onNavigateToProduct = {
-                    navController.navigate(productRoute())
-                }
-            )
-        }
-
-        composable(route = PRODUCT_ONBOARDING_ROUTE) {
-            ProductOnboardingRoute(
-                onNavigateBack = {
-                    navController.navigateUpOrExit(onExitRequested)
-                },
-                onNavigateToProduct = {
-                    navController.navigate(productRoute()) {
-                        popUpTo(PRODUCT_ONBOARDING_ROUTE) {
-                            inclusive = true
-                        }
+    Box(modifier = modifier) {
+        Children(
+            stack = component.childStack
+        ) { child ->
+            when (val instance = child.instance) {
+                is ProductRootComponent.Child.ProductDetails ->
+                    ProvideChildOwners(instance.componentContext) {
+                        ProductDetailsRoute(
+                            onNavigateBack = instance.onNavigateBack,
+                            onNavigateToOnboarding = instance.onNavigateToOnboarding,
+                            onNavigateToProduct = instance.onNavigateToProduct
+                        )
                     }
-                }
-            )
-        }
 
-        composable(
-            route = PRODUCT_ROUTE_PATTERN,
-            arguments = listOf(
-                navArgument(PRODUCT_ARG_SHOULD_MARK_VISIT) {
-                    type = NavType.BoolType
-                    defaultValue = true
-                }
-            )
-        ) {
-            ProductRoute(
-                onNavigateBack = {
-                    navController.navigateUpOrExit(onExitRequested)
-                }
-            )
+                is ProductRootComponent.Child.ProductOnboarding ->
+                    ProvideChildOwners(instance.componentContext) {
+                        ProductOnboardingRoute(
+                            onNavigateBack = instance.onNavigateBack,
+                            onNavigateToProduct = instance.onNavigateToProduct
+                        )
+                    }
+
+                is ProductRootComponent.Child.Product ->
+                    ProvideChildOwners(instance.componentContext) {
+                        ProductRoute(
+                            onNavigateBack = instance.onNavigateBack
+                        )
+                    }
+            }
         }
     }
 }
 
-private fun NavController.navigateUpOrExit(onExitRequested: () -> Unit) {
-    if (!navigateUp()) {
-        onExitRequested()
-    }
+@OptIn(ExperimentalDecomposeApi::class)
+@Composable
+private fun ProvideChildOwners(
+    componentContext: com.arkivanov.decompose.jetpackcomponentcontext.JetpackComponentContext,
+    content: @Composable () -> Unit
+) {
+    CompositionLocalProvider(
+        LocalLifecycleOwner provides componentContext,
+        LocalViewModelStoreOwner provides componentContext,
+        LocalSavedStateRegistryOwner provides componentContext,
+        content = content
+    )
 }
-
-private fun productRoute(shouldMarkProductVisit: Boolean = true): String {
-    return "$PRODUCT_ROUTE?$PRODUCT_ARG_SHOULD_MARK_VISIT=$shouldMarkProductVisit"
-}
-
-private const val PRODUCT_DETAILS_ROUTE = "product_details"
-private const val PRODUCT_ONBOARDING_ROUTE = "product_onboarding"
-private const val PRODUCT_ROUTE = "product"
-private const val PRODUCT_ROUTE_PATTERN =
-    "$PRODUCT_ROUTE?$PRODUCT_ARG_SHOULD_MARK_VISIT={$PRODUCT_ARG_SHOULD_MARK_VISIT}"
