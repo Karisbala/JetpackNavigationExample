@@ -3,16 +3,17 @@ package com.example.jetpacknavigationexample.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavController
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import com.example.jetpacknavigationexample.ui.details.ProductDetailsRoute
 import com.example.jetpacknavigationexample.ui.onboarding.ProductOnboardingRoute
-import com.example.jetpacknavigationexample.ui.product.PRODUCT_ARG_SHOULD_MARK_VISIT
 import com.example.jetpacknavigationexample.ui.product.ProductRoute
+import com.example.jetpacknavigationexample.ui.product.ProductViewModel
 
 @Composable
 fun ProductNavHost(
@@ -20,78 +21,77 @@ fun ProductNavHost(
     onExitRequested: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val navController = rememberNavController()
+    val backStack = rememberNavBackStack(ProductDetailsNavKey)
 
     LaunchedEffect(openProductByAppLinkInitially) {
-        if (openProductByAppLinkInitially) {
-            navController.navigate(productRoute(shouldMarkProductVisit = false))
+        if (openProductByAppLinkInitially && backStack.lastOrNull() == ProductDetailsNavKey) {
+            backStack.add(ProductNavKey(shouldMarkProductVisit = false))
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = PRODUCT_DETAILS_ROUTE,
-        modifier = modifier
-    ) {
-        composable(route = PRODUCT_DETAILS_ROUTE) {
-            ProductDetailsRoute(
-                onNavigateBack = {
-                    navController.navigateUpOrExit(onExitRequested)
-                },
-                onNavigateToOnboarding = {
-                    navController.navigate(PRODUCT_ONBOARDING_ROUTE)
-                },
-                onNavigateToProduct = {
-                    navController.navigate(productRoute())
-                }
-            )
-        }
-
-        composable(route = PRODUCT_ONBOARDING_ROUTE) {
-            ProductOnboardingRoute(
-                onNavigateBack = {
-                    navController.navigateUpOrExit(onExitRequested)
-                },
-                onNavigateToProduct = {
-                    navController.navigate(productRoute()) {
-                        popUpTo(PRODUCT_ONBOARDING_ROUTE) {
-                            inclusive = true
-                        }
+    NavDisplay(
+        backStack = backStack,
+        onBack = {
+            backStack.popOrExit(onExitRequested)
+        },
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator()
+        ),
+        entryProvider = entryProvider {
+            entry<ProductDetailsNavKey> {
+                ProductDetailsRoute(
+                    onNavigateBack = {
+                        backStack.popOrExit(onExitRequested)
+                    },
+                    onNavigateToOnboarding = {
+                        backStack.add(ProductOnboardingNavKey)
+                    },
+                    onNavigateToProduct = {
+                        backStack.add(ProductNavKey())
                     }
-                }
-            )
-        }
+                )
+            }
 
-        composable(
-            route = PRODUCT_ROUTE_PATTERN,
-            arguments = listOf(
-                navArgument(PRODUCT_ARG_SHOULD_MARK_VISIT) {
-                    type = NavType.BoolType
-                    defaultValue = true
-                }
-            )
-        ) {
-            ProductRoute(
-                onNavigateBack = {
-                    navController.navigateUpOrExit(onExitRequested)
-                }
-            )
-        }
-    }
+            entry<ProductOnboardingNavKey> {
+                ProductOnboardingRoute(
+                    onNavigateBack = {
+                        backStack.popOrExit(onExitRequested)
+                    },
+                    onNavigateToProduct = {
+                        backStack.replaceTop(ProductNavKey())
+                    }
+                )
+            }
+
+            entry<ProductNavKey> { key ->
+                ProductRoute(
+                    onNavigateBack = {
+                        backStack.popOrExit(onExitRequested)
+                    },
+                    viewModel = hiltViewModel<ProductViewModel, ProductViewModel.Factory>(
+                        creationCallback = { factory ->
+                            factory.create(key)
+                        }
+                    )
+                )
+            }
+        },
+        modifier = modifier
+    )
 }
 
-private fun NavController.navigateUpOrExit(onExitRequested: () -> Unit) {
-    if (!navigateUp()) {
+private fun MutableList<NavKey>.popOrExit(onExitRequested: () -> Unit) {
+    if (size > 1) {
+        removeAt(lastIndex)
+    } else {
         onExitRequested()
     }
 }
 
-private fun productRoute(shouldMarkProductVisit: Boolean = true): String {
-    return "$PRODUCT_ROUTE?$PRODUCT_ARG_SHOULD_MARK_VISIT=$shouldMarkProductVisit"
+private fun MutableList<NavKey>.replaceTop(key: NavKey) {
+    if (isNotEmpty()) {
+        removeAt(lastIndex)
+    }
+    add(key)
 }
-
-private const val PRODUCT_DETAILS_ROUTE = "product_details"
-private const val PRODUCT_ONBOARDING_ROUTE = "product_onboarding"
-private const val PRODUCT_ROUTE = "product"
-private const val PRODUCT_ROUTE_PATTERN =
-    "$PRODUCT_ROUTE?$PRODUCT_ARG_SHOULD_MARK_VISIT={$PRODUCT_ARG_SHOULD_MARK_VISIT}"

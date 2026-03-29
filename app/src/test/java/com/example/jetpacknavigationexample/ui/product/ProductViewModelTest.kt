@@ -1,9 +1,9 @@
 package com.example.jetpacknavigationexample.ui.product
 
-import androidx.lifecycle.SavedStateHandle
 import com.example.jetpacknavigationexample.data.repository.ProductFlowRepository
 import com.example.jetpacknavigationexample.domain.usecase.CalculateLeastCommonMultipleUseCase
 import com.example.jetpacknavigationexample.domain.usecase.MarkProductVisitedUseCase
+import com.example.jetpacknavigationexample.ui.navigation.ProductNavKey
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,7 +14,7 @@ class ProductViewModelTest {
         val repository = FakeProductFlowRepository()
 
         ProductViewModel(
-            savedStateHandle = SavedStateHandle(),
+            navKey = ProductNavKey(),
             calculateLeastCommonMultiple = CalculateLeastCommonMultipleUseCase(),
             markProductVisited = MarkProductVisitedUseCase(repository)
         )
@@ -27,9 +27,7 @@ class ProductViewModelTest {
         val repository = FakeProductFlowRepository()
 
         ProductViewModel(
-            savedStateHandle = SavedStateHandle(
-                mapOf(PRODUCT_ARG_SHOULD_MARK_VISIT to false)
-            ),
+            navKey = ProductNavKey(shouldMarkProductVisit = false),
             calculateLeastCommonMultiple = CalculateLeastCommonMultipleUseCase(),
             markProductVisited = MarkProductVisitedUseCase(repository)
         )

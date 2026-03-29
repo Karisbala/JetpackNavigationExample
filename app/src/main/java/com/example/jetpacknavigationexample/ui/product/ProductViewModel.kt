@@ -1,20 +1,22 @@
 package com.example.jetpacknavigationexample.ui.product
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.example.jetpacknavigationexample.domain.usecase.CalculateLeastCommonMultipleUseCase
 import com.example.jetpacknavigationexample.domain.usecase.MarkProductVisitedUseCase
+import com.example.jetpacknavigationexample.ui.navigation.ProductNavKey
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-@HiltViewModel
-class ProductViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+@HiltViewModel(assistedFactory = ProductViewModel.Factory::class)
+class ProductViewModel @AssistedInject constructor(
+    @Assisted private val navKey: ProductNavKey,
     private val calculateLeastCommonMultiple: CalculateLeastCommonMultipleUseCase,
     markProductVisited: MarkProductVisitedUseCase
 ) : ViewModel() {
@@ -26,8 +28,7 @@ class ProductViewModel @Inject constructor(
     val effects = _effects.asSharedFlow()
 
     init {
-        val shouldMarkProductVisit = savedStateHandle[PRODUCT_ARG_SHOULD_MARK_VISIT] ?: true
-        if (shouldMarkProductVisit) {
+        if (navKey.shouldMarkProductVisit) {
             markProductVisited()
         }
     }
@@ -121,5 +122,10 @@ class ProductViewModel @Inject constructor(
     private fun String.toPositiveLongOrNull(): Long? {
         val parsedValue = toLongOrNull() ?: return null
         return parsedValue.takeIf { it > 0 }
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(navKey: ProductNavKey): ProductViewModel
     }
 }
